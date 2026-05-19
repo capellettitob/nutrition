@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Protein &amp; Calories</title>
+
+<!-- Mobile / iOS homescreen -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Track">
+<meta name="theme-color" content="#0b0b0f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b0b0f'/%3E%3Ctext x='50' y='68' font-size='52' font-family='-apple-system,sans-serif' font-weight='700' fill='%2364e3a1' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
+
+<style>
+  :root{
+    --bg:#0b0b0f;
+    --card:#15151c;
+    --text:#f5f5f7;
+    --muted:#8a8a93;
+    --accent:#64e3a1;
+    --line:#26262f;
+    --ring:240px;
+    --tot:58px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+    display:flex;
+    min-height:100dvh;
+    padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 22px);
+    -webkit-user-select:none;user-select:none;
+    text-rendering:optimizeLegibility;
+  }
+  .app{
+    margin:auto;
+    width:100%;max-width:360px;
+    display:flex;flex-direction:column;align-items:center;gap:26px;
+  }
+  body.both{--ring:166px;--tot:38px}
+  body.both .app{gap:18px}
+
+  /* Mode toggle */
+  .seg{
+    display:flex;background:var(--card);border:1px solid var(--line);
+    border-radius:13px;padding:4px;gap:4px;
+  }
+  .seg button{
+    font:inherit;font-weight:600;font-size:13px;color:var(--muted);
+    background:transparent;border:0;border-radius:9px;
+    padding:9px 14px;cursor:pointer;transition:.15s;
+  }
+  .seg button.on{background:var(--accent);color:#06120c}
+
+  /* Tracker (ring + total) — shared format */
+  .trackers{display:flex;flex-direction:column;align-items:center;gap:22px}
+  .tracker{display:none;flex-direction:column;align-items:center}
+  .tracker.show{display:flex}
+  .ring{position:relative;width:var(--ring);height:var(--ring)}
+  .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:13;stroke-linecap:round}
+  .track{stroke:var(--line)}
+  .prog{stroke:var(--accent);transition:stroke-dashoffset .55s cubic-bezier(.22,1,.36,1)}
+  .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .total{font-size:var(--tot);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .total small{font-size:.38em;font-weight:600;color:var(--muted);margin-left:3px}
+  .goal{
+    margin-top:7px;font-size:14px;color:var(--muted);
+    display:flex;align-items:center;gap:6px;cursor:pointer;
+    padding:4px 8px;border-radius:8px;
+  }
+  .goal:active{background:var(--card)}
+  .goal input{
+    width:60px;background:var(--card);border:1px solid var(--line);
+    color:var(--text);font:inherit;font-size:14px;text-align:center;
+    border-radius:8px;padding:4px 0;outline:none;
+  }
+  .goal input:focus{border-color:var(--accent)}
+
+  /* Controls */
+  .controls{width:100%;display:flex;flex-direction:column;gap:12px}
+  .add-row{display:flex;gap:10px}
+  .add-row button{flex:1}
+  button.act{
+    font:inherit;font-weight:600;font-size:16px;color:var(--text);
+    background:var(--card);border:1px solid var(--line);
+    border-radius:15px;padding:15px;cursor:pointer;width:100%;
+    transition:transform .08s ease;
+  }
+  button.act:active{transform:scale(.975)}
+  .primary{background:var(--accent);color:#06120c;border-color:var(--accent)}
+  .add-panel{display:none;flex-direction:column;gap:10px;
+    background:var(--card);border:1px solid var(--line);border-radius:15px;padding:12px}
+  .add-panel.open{display:flex}
+  .row{display:flex;gap:10px;align-items:center}
+  .field{display:none;flex:1;align-items:center;gap:8px}
+  .field.show{display:flex}
+  .field input{
+    flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);
+    color:var(--text);font:inherit;font-size:18px;text-align:center;
+    border-radius:11px;padding:13px 8px;outline:none;
+  }
+  .field input:focus{border-color:var(--accent)}
+  .field span{font-size:14px;color:var(--muted);width:34px}
+  .danger{color:#ff6b6b}
+  .reset-row{display:flex;gap:10px}
+  .hidden{display:none}
+  .muted-btn{background:transparent;border-color:var(--line);color:var(--muted)}
+</style>
+</head>
+<body>
+<main class="app">
+
+  <div class="seg" id="seg">
+    <button data-mode="protein">Protein</button>
+    <button data-mode="calorie">Calories</button>
+    <button data-mode="both">Both</button>
+  </div>
+
+  <div class="trackers">
+    <section class="tracker" id="tProtein">
+      <div class="ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="track" cx="100" cy="100" r="86"></circle>
+          <circle class="prog" cx="100" cy="100" r="86" pathLength="100"
+                  stroke-dasharray="100" stroke-dashoffset="100"></circle>
+        </svg>
+        <div class="center">
+          <div class="total"><span id="pTotal">0</span><small>g</small></div>
+          <div class="goal" data-for="pGoal">
+            <span>goal</span><input id="pGoal" type="number" inputmode="numeric" min="0" step="1"><span>g</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tracker" id="tCalorie">
+      <div class="ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="track" cx="100" cy="100" r="86"></circle>
+          <circle class="prog" cx="100" cy="100" r="86" pathLength="100"
+                  stroke-dasharray="100" stroke-dashoffset="100"></circle>
+        </svg>
+        <div class="center">
+          <div class="total"><span id="cTotal">0</span><small>kcal</small></div>
+          <div class="goal" data-for="cGoal">
+            <span>goal</span><input id="cGoal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <div class="add-row">
+      <button class="act primary" id="addP">+ Add protein</button>
+      <button class="act primary" id="addC">+ Add calories</button>
+    </div>
+
+    <div class="add-panel" id="addPanel">
+      <div class="field" id="fProtein">
+        <input id="amtP" type="number" inputmode="decimal" min="0" step="any" placeholder="protein"><span>g</span>
+      </div>
+      <div class="field" id="fCalorie">
+        <input id="amtC" type="number" inputmode="decimal" min="0" step="any" placeholder="calories"><span>kcal</span>
+      </div>
+      <button class="act primary" id="addBtn">Add</button>
+    </div>
+
+    <div class="reset-row">
+      <button class="act muted-btn" id="newDay">New day</button>
+      <button class="act primary danger hidden" id="confirmDay">Confirm reset</button>
+      <button class="act muted-btn hidden" id="cancelDay">Cancel</button>
+    </div>
+  </div>
+
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "proteinTracker";
+  var state = load();
+
+  var $ = function(id){ return document.getElementById(id); };
+  var els = {
+    seg:$("seg"),
+    tP:$("tProtein"), tC:$("tCalorie"),
+    pTotal:$("pTotal"), cTotal:$("cTotal"),
+    pGoal:$("pGoal"), cGoal:$("cGoal"),
+    progP:$("tProtein").querySelector(".prog"),
+    progC:$("tCalorie").querySelector(".prog"),
+    addP:$("addP"), addC:$("addC"), addPanel:$("addPanel"),
+    fP:$("fProtein"), fC:$("fCalorie"),
+    amtP:$("amtP"), amtC:$("amtC"), addBtn:$("addBtn"),
+    newDay:$("newDay"), confirmDay:$("confirmDay"), cancelDay:$("cancelDay")
+  };
+
+  function load(){
+    try{
+      var s = JSON.parse(localStorage.getItem(KEY)) || {};
+      // migrate old {total, goal} shape
+      if(typeof s.total === "number" && !s.p) s.p = { total:s.total, goal:s.goal };
+      return {
+        mode: (s.mode === "calorie" || s.mode === "both") ? s.mode : "protein",
+        p: { total: num(s.p&&s.p.total,0), goal: num(s.p&&s.p.goal,120) },
+        c: { total: num(s.c&&s.c.total,0), goal: num(s.c&&s.c.goal,2000) }
+      };
+    }catch(e){
+      return { mode:"protein", p:{total:0,goal:120}, c:{total:0,goal:2000} };
+    }
+  }
+  function num(v,d){ return (typeof v==="number" && isFinite(v)) ? v : d; }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+  function fmt(n){ return Math.round(n*10)/10; }
+
+  function showP(){ return state.mode === "protein" || state.mode === "both"; }
+  function showC(){ return state.mode === "calorie" || state.mode === "both"; }
+
+  function render(){
+    document.body.classList.toggle("both", state.mode === "both");
+
+    var segBtns = els.seg.children;
+    for(var i=0;i<segBtns.length;i++)
+      segBtns[i].classList.toggle("on", segBtns[i].getAttribute("data-mode") === state.mode);
+
+    els.tP.classList.toggle("show", showP());
+    els.tC.classList.toggle("show", showC());
+    els.addP.classList.toggle("hidden", !showP());
+    els.addC.classList.toggle("hidden", !showC());
+
+    els.pTotal.textContent = fmt(state.p.total);
+    els.cTotal.textContent = fmt(state.c.total);
+    if(document.activeElement !== els.pGoal) els.pGoal.value = state.p.goal;
+    if(document.activeElement !== els.cGoal) els.cGoal.value = state.c.goal;
+
+    var pp = state.p.goal > 0 ? Math.min(state.p.total/state.p.goal,1) : 0;
+    var cp = state.c.goal > 0 ? Math.min(state.c.total/state.c.goal,1) : 0;
+    els.progP.style.strokeDashoffset = (100 - pp*100).toFixed(2);
+    els.progC.style.strokeDashoffset = (100 - cp*100).toFixed(2);
+  }
+
+  // Mode toggle
+  els.seg.addEventListener("click", function(e){
+    var m = e.target.getAttribute && e.target.getAttribute("data-mode");
+    if(!m) return;
+    state.mode = m; save();
+    closePanel(); resetConfirm(false); render();
+  });
+
+  // Add panel
+  var addTarget = "p";
+  function closePanel(){ els.addPanel.classList.remove("open"); }
+  function openPanel(t){
+    addTarget = t;
+    els.fP.classList.toggle("show", t === "p");
+    els.fC.classList.toggle("show", t === "c");
+    els.amtP.value = ""; els.amtC.value = "";
+    els.addPanel.classList.add("open");
+    (t === "p" ? els.amtP : els.amtC).focus();
+  }
+  function tapAdd(t){
+    return function(){
+      if(els.addPanel.classList.contains("open") && addTarget === t) closePanel();
+      else openPanel(t);
+    };
+  }
+  els.addP.addEventListener("click", tapAdd("p"));
+  els.addC.addEventListener("click", tapAdd("c"));
+  function doAdd(){
+    if(addTarget === "p"){ var p = parseFloat(els.amtP.value); if(isFinite(p) && p>0) state.p.total += p; }
+    else { var c = parseFloat(els.amtC.value); if(isFinite(c) && c>0) state.c.total += c; }
+    els.amtP.value = ""; els.amtC.value = "";
+    save(); render(); closePanel();
+  }
+  els.addBtn.addEventListener("click", doAdd);
+  function onEnter(e){ if(e.key === "Enter") doAdd(); }
+  els.amtP.addEventListener("keydown", onEnter);
+  els.amtC.addEventListener("keydown", onEnter);
+
+  // Editable goals
+  function bindGoal(input, obj){
+    input.parentNode.addEventListener("click", function(){ input.focus(); input.select(); });
+    function commit(){
+      var v = parseInt(input.value,10);
+      if(isFinite(v) && v>0) obj.goal = v;
+      save(); render();
+    }
+    input.addEventListener("change", commit);
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", function(e){ if(e.key==="Enter") input.blur(); });
+  }
+  bindGoal(els.pGoal, state.p);
+  bindGoal(els.cGoal, state.c);
+
+  // New day -> confirm -> reset both totals
+  function resetConfirm(show){
+    els.newDay.classList.toggle("hidden", show);
+    els.confirmDay.classList.toggle("hidden", !show);
+    els.cancelDay.classList.toggle("hidden", !show);
+  }
+  els.newDay.addEventListener("click", function(){ resetConfirm(true); });
+  els.cancelDay.addEventListener("click", function(){ resetConfirm(false); });
+  els.confirmDay.addEventListener("click", function(){
+    state.p.total = 0; state.c.total = 0;
+    save(); render(); resetConfirm(false);
+  });
+
+  // Runtime iOS homescreen icon (offline, no network)
+  try{
+    var cv = document.createElement("canvas");
+    cv.width = cv.height = 180;
+    var x = cv.getContext("2d");
+    x.fillStyle = "#0b0b0f"; x.fillRect(0,0,180,180);
+    x.fillStyle = "#64e3a1";
+    x.font = "700 104px -apple-system,sans-serif";
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText("P", 90, 100);
+    var link = document.createElement("link");
+    link.rel = "apple-touch-icon";
+    link.href = cv.toDataURL("image/png");
+    document.head.appendChild(link);
+  }catch(e){}
+
+  render();
+})();
+</script>
+</body>
+</html>
