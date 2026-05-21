@@ -19,10 +19,9 @@
     --card:#15151c;
     --text:#f5f5f7;
     --muted:#8a8a93;
-    --accent:#64e3a1;
     --line:#26262f;
-    --ring:240px;
-    --tot:58px;
+    --protein:#5fe3a1;   /* mint green */
+    --calorie:#4ea8ff;   /* sky blue */
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{min-height:100%}
@@ -32,7 +31,7 @@
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
     display:flex;
     min-height:100dvh;
-    padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 22px);
+    padding:calc(env(safe-area-inset-top) + 56px) 22px calc(env(safe-area-inset-bottom) + 24px);
     -webkit-user-select:none;user-select:none;
     text-rendering:optimizeLegibility;
   }
@@ -41,142 +40,136 @@
     width:100%;max-width:360px;
     display:flex;flex-direction:column;align-items:center;gap:26px;
   }
-  body.both{--ring:166px;--tot:38px}
-  body.both .app{gap:18px}
 
-  /* Mode toggle */
-  .seg{
-    display:flex;background:var(--card);border:1px solid var(--line);
-    border-radius:13px;padding:4px;gap:4px;
-  }
-  .seg button{
+  /* New day — small, top right of screen */
+  .newday{
+    position:fixed;
+    top:calc(env(safe-area-inset-top) + 14px);right:14px;z-index:5;
     font:inherit;font-weight:600;font-size:13px;color:var(--muted);
-    background:transparent;border:0;border-radius:9px;
-    padding:9px 14px;cursor:pointer;transition:.15s;
+    background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;cursor:pointer;
+    transition:transform .08s ease,color .15s,border-color .15s;
   }
-  .seg button.on{background:var(--accent);color:#06120c}
+  .newday:active{transform:scale(.96)}
+  .newday.armed{color:#ff6b6b;border-color:#ff6b6b}
 
-  /* Tracker (ring + total) — shared format */
-  .trackers{display:flex;flex-direction:column;align-items:center;gap:22px}
-  .tracker{display:none;flex-direction:column;align-items:center}
-  .tracker.show{display:flex}
-  .ring{position:relative;width:var(--ring);height:var(--ring)}
+  /* Tracker = ring + counter, then its own add/remove */
+  .tracker{display:flex;flex-direction:column;align-items:center;width:100%}
+  .tracker.protein{--c:var(--protein)}
+  .tracker.calorie{--c:var(--calorie)}
+
+  .ring{position:relative;width:172px;height:172px}
   .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
   .ring circle{fill:none;stroke-width:13;stroke-linecap:round}
   .track{stroke:var(--line)}
-  .prog{stroke:var(--accent);transition:stroke-dashoffset .55s cubic-bezier(.22,1,.36,1)}
+  .prog{stroke:var(--c);transition:stroke-dashoffset .55s cubic-bezier(.22,1,.36,1)}
   .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .total{font-size:var(--tot);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  .total{font-size:42px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
   .total small{font-size:.38em;font-weight:600;color:var(--muted);margin-left:3px}
   .goal{
-    margin-top:7px;font-size:14px;color:var(--muted);
-    display:flex;align-items:center;gap:6px;cursor:pointer;
+    margin-top:7px;font-size:13px;color:var(--muted);
+    display:flex;align-items:center;gap:5px;cursor:pointer;
     padding:4px 8px;border-radius:8px;
   }
   .goal:active{background:var(--card)}
   .goal input{
-    width:60px;background:var(--card);border:1px solid var(--line);
-    color:var(--text);font:inherit;font-size:14px;text-align:center;
+    width:56px;background:var(--card);border:1px solid var(--line);
+    color:var(--text);font:inherit;font-size:13px;text-align:center;
     border-radius:8px;padding:4px 0;outline:none;
   }
-  .goal input:focus{border-color:var(--accent)}
+  .goal input:focus{border-color:var(--c)}
 
-  /* Controls */
-  .controls{width:100%;display:flex;flex-direction:column;gap:12px}
-  .add-row{display:flex;gap:10px}
-  .add-row button{flex:1}
-  button.act{
-    font:inherit;font-weight:600;font-size:16px;color:var(--text);
-    background:var(--card);border:1px solid var(--line);
-    border-radius:15px;padding:15px;cursor:pointer;width:100%;
-    transition:transform .08s ease;
+  /* Add (filled, tracker colour) + Remove (plain, minimal) */
+  .btns{display:flex;gap:10px;align-items:stretch;width:100%;margin-top:16px}
+  .add{
+    flex:1;font:inherit;font-weight:700;font-size:16px;color:#0a0a0c;
+    background:var(--c);border:1px solid var(--c);border-radius:14px;
+    padding:14px;cursor:pointer;transition:transform .08s ease;
   }
-  button.act:active{transform:scale(.975)}
-  .primary{background:var(--accent);color:#06120c;border-color:var(--accent)}
-  .add-panel{display:none;flex-direction:column;gap:10px;
-    background:var(--card);border:1px solid var(--line);border-radius:15px;padding:12px}
-  .add-panel.open{display:flex}
-  .row{display:flex;gap:10px;align-items:center}
-  .field{display:none;flex:1;align-items:center;gap:8px}
-  .field.show{display:flex}
-  .field input{
+  .add:active{transform:scale(.975)}
+  .remove{
+    flex:0 0 auto;font:inherit;font-weight:600;font-size:14px;color:var(--muted);
+    background:transparent;border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;cursor:pointer;transition:transform .08s ease;
+  }
+  .remove:active{transform:scale(.96)}
+
+  /* Inline amount panel (shared markup, per tracker) */
+  .panel{display:none;margin-top:10px;width:100%;gap:8px;align-items:center;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+  .panel.open{display:flex}
+  .panel input{
     flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);
-    color:var(--text);font:inherit;font-size:18px;text-align:center;
-    border-radius:11px;padding:13px 8px;outline:none;
+    color:var(--text);font:inherit;font-size:17px;text-align:center;
+    border-radius:11px;padding:12px 8px;outline:none;
   }
-  .field input:focus{border-color:var(--accent)}
-  .field span{font-size:14px;color:var(--muted);width:34px}
-  .danger{color:#ff6b6b}
-  .reset-row{display:flex;gap:10px}
-  .hidden{display:none}
-  .muted-btn{background:transparent;border-color:var(--line);color:var(--muted)}
+  .panel input:focus{border-color:var(--c)}
+  .panel .unit{font-size:14px;color:var(--muted);width:34px;text-align:center}
+  .panel .confirm{
+    flex:0 0 auto;font:inherit;font-weight:700;font-size:15px;color:#0a0a0c;
+    background:var(--c);border:1px solid var(--c);border-radius:11px;
+    padding:12px 18px;cursor:pointer;
+  }
+  .panel.removing .confirm{
+    background:transparent;color:var(--muted);border-color:var(--line);font-weight:600;
+  }
 </style>
 </head>
 <body>
+
+<button class="newday" id="newDay">New day</button>
+
 <main class="app">
 
-  <div class="seg" id="seg">
-    <button data-mode="protein">Protein</button>
-    <button data-mode="calorie">Calories</button>
-    <button data-mode="both">Both</button>
-  </div>
-
-  <div class="trackers">
-    <section class="tracker" id="tProtein">
-      <div class="ring">
-        <svg viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="track" cx="100" cy="100" r="86"></circle>
-          <circle class="prog" cx="100" cy="100" r="86" pathLength="100"
-                  stroke-dasharray="100" stroke-dashoffset="100"></circle>
-        </svg>
-        <div class="center">
-          <div class="total"><span id="pTotal">0</span><small>g</small></div>
-          <div class="goal" data-for="pGoal">
-            <span>goal</span><input id="pGoal" type="number" inputmode="numeric" min="0" step="1"><span>g</span>
-          </div>
+  <section class="tracker protein">
+    <div class="ring">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="track" cx="100" cy="100" r="86"></circle>
+        <circle class="prog" cx="100" cy="100" r="86" pathLength="100"
+                stroke-dasharray="100" stroke-dashoffset="100"></circle>
+      </svg>
+      <div class="center">
+        <div class="total"><span id="pTotal">0</span><small>g</small></div>
+        <div class="goal" data-for="pGoal">
+          <span>goal</span><input id="pGoal" type="number" inputmode="numeric" min="0" step="1"><span>g</span>
         </div>
       </div>
-    </section>
+    </div>
+    <div class="btns">
+      <button class="add" id="addP">+ Add protein</button>
+      <button class="remove" id="remP">&minus; Remove</button>
+    </div>
+    <div class="panel" id="panelP">
+      <input id="amtP" type="number" inputmode="decimal" min="0" step="any" placeholder="amount">
+      <span class="unit">g</span>
+      <button class="confirm" id="confirmP">Add</button>
+    </div>
+  </section>
 
-    <section class="tracker" id="tCalorie">
-      <div class="ring">
-        <svg viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="track" cx="100" cy="100" r="86"></circle>
-          <circle class="prog" cx="100" cy="100" r="86" pathLength="100"
-                  stroke-dasharray="100" stroke-dashoffset="100"></circle>
-        </svg>
-        <div class="center">
-          <div class="total"><span id="cTotal">0</span><small>kcal</small></div>
-          <div class="goal" data-for="cGoal">
-            <span>goal</span><input id="cGoal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span>
-          </div>
+  <section class="tracker calorie">
+    <div class="ring">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="track" cx="100" cy="100" r="86"></circle>
+        <circle class="prog" cx="100" cy="100" r="86" pathLength="100"
+                stroke-dasharray="100" stroke-dashoffset="100"></circle>
+      </svg>
+      <div class="center">
+        <div class="total"><span id="cTotal">0</span><small>kcal</small></div>
+        <div class="goal" data-for="cGoal">
+          <span>goal</span><input id="cGoal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span>
         </div>
       </div>
-    </section>
-  </div>
-
-  <div class="controls">
-    <div class="add-row">
-      <button class="act primary" id="addP">+ Add protein</button>
-      <button class="act primary" id="addC">+ Add calories</button>
     </div>
-
-    <div class="add-panel" id="addPanel">
-      <div class="field" id="fProtein">
-        <input id="amtP" type="number" inputmode="decimal" min="0" step="any" placeholder="protein"><span>g</span>
-      </div>
-      <div class="field" id="fCalorie">
-        <input id="amtC" type="number" inputmode="decimal" min="0" step="any" placeholder="calories"><span>kcal</span>
-      </div>
-      <button class="act primary" id="addBtn">Add</button>
+    <div class="btns">
+      <button class="add" id="addC">+ Add calories</button>
+      <button class="remove" id="remC">&minus; Remove</button>
     </div>
-
-    <div class="reset-row">
-      <button class="act muted-btn" id="newDay">New day</button>
-      <button class="act primary danger hidden" id="confirmDay">Confirm reset</button>
-      <button class="act muted-btn hidden" id="cancelDay">Cancel</button>
+    <div class="panel" id="panelC">
+      <input id="amtC" type="number" inputmode="decimal" min="0" step="any" placeholder="amount">
+      <span class="unit">kcal</span>
+      <button class="confirm" id="confirmC">Add</button>
     </div>
-  </div>
+  </section>
 
 </main>
 
@@ -187,18 +180,6 @@
   var state = load();
 
   var $ = function(id){ return document.getElementById(id); };
-  var els = {
-    seg:$("seg"),
-    tP:$("tProtein"), tC:$("tCalorie"),
-    pTotal:$("pTotal"), cTotal:$("cTotal"),
-    pGoal:$("pGoal"), cGoal:$("cGoal"),
-    progP:$("tProtein").querySelector(".prog"),
-    progC:$("tCalorie").querySelector(".prog"),
-    addP:$("addP"), addC:$("addC"), addPanel:$("addPanel"),
-    fP:$("fProtein"), fC:$("fCalorie"),
-    amtP:$("amtP"), amtC:$("amtC"), addBtn:$("addBtn"),
-    newDay:$("newDay"), confirmDay:$("confirmDay"), cancelDay:$("cancelDay")
-  };
 
   function load(){
     try{
@@ -206,108 +187,91 @@
       // migrate old {total, goal} shape
       if(typeof s.total === "number" && !s.p) s.p = { total:s.total, goal:s.goal };
       return {
-        mode: (s.mode === "calorie" || s.mode === "both") ? s.mode : "protein",
         p: { total: num(s.p&&s.p.total,0), goal: num(s.p&&s.p.goal,120) },
         c: { total: num(s.c&&s.c.total,0), goal: num(s.c&&s.c.goal,2000) }
       };
     }catch(e){
-      return { mode:"protein", p:{total:0,goal:120}, c:{total:0,goal:2000} };
+      return { p:{total:0,goal:120}, c:{total:0,goal:2000} };
     }
   }
   function num(v,d){ return (typeof v==="number" && isFinite(v)) ? v : d; }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
   function fmt(n){ return Math.round(n*10)/10; }
 
-  function showP(){ return state.mode === "protein" || state.mode === "both"; }
-  function showC(){ return state.mode === "calorie" || state.mode === "both"; }
+  // Per-tracker wiring
+  var trackers = [
+    { obj:state.p, total:$("pTotal"), goal:$("pGoal"), prog:$("panelP").parentNode.querySelector(".prog"),
+      add:$("addP"), rem:$("remP"), panel:$("panelP"), input:$("amtP"), confirm:$("confirmP"), mode:null },
+    { obj:state.c, total:$("cTotal"), goal:$("cGoal"), prog:$("panelC").parentNode.querySelector(".prog"),
+      add:$("addC"), rem:$("remC"), panel:$("panelC"), input:$("amtC"), confirm:$("confirmC"), mode:null }
+  ];
 
   function render(){
-    document.body.classList.toggle("both", state.mode === "both");
-
-    var segBtns = els.seg.children;
-    for(var i=0;i<segBtns.length;i++)
-      segBtns[i].classList.toggle("on", segBtns[i].getAttribute("data-mode") === state.mode);
-
-    els.tP.classList.toggle("show", showP());
-    els.tC.classList.toggle("show", showC());
-    els.addP.classList.toggle("hidden", !showP());
-    els.addC.classList.toggle("hidden", !showC());
-
-    els.pTotal.textContent = fmt(state.p.total);
-    els.cTotal.textContent = fmt(state.c.total);
-    if(document.activeElement !== els.pGoal) els.pGoal.value = state.p.goal;
-    if(document.activeElement !== els.cGoal) els.cGoal.value = state.c.goal;
-
-    var pp = state.p.goal > 0 ? Math.min(state.p.total/state.p.goal,1) : 0;
-    var cp = state.c.goal > 0 ? Math.min(state.c.total/state.c.goal,1) : 0;
-    els.progP.style.strokeDashoffset = (100 - pp*100).toFixed(2);
-    els.progC.style.strokeDashoffset = (100 - cp*100).toFixed(2);
+    trackers.forEach(function(t){
+      t.total.textContent = fmt(t.obj.total);
+      if(document.activeElement !== t.goal) t.goal.value = t.obj.goal;
+      var p = t.obj.goal > 0 ? Math.min(t.obj.total/t.obj.goal,1) : 0;
+      t.prog.style.strokeDashoffset = (100 - p*100).toFixed(2);
+    });
   }
 
-  // Mode toggle
-  els.seg.addEventListener("click", function(e){
-    var m = e.target.getAttribute && e.target.getAttribute("data-mode");
-    if(!m) return;
-    state.mode = m; save();
-    closePanel(); resetConfirm(false); render();
-  });
+  function closePanel(t){ t.panel.classList.remove("open"); t.mode = null; }
+  function closeAll(){ trackers.forEach(closePanel); }
 
-  // Add panel
-  var addTarget = "p";
-  function closePanel(){ els.addPanel.classList.remove("open"); }
-  function openPanel(t){
-    addTarget = t;
-    els.fP.classList.toggle("show", t === "p");
-    els.fC.classList.toggle("show", t === "c");
-    els.amtP.value = ""; els.amtC.value = "";
-    els.addPanel.classList.add("open");
-    (t === "p" ? els.amtP : els.amtC).focus();
+  function openPanel(t, mode){
+    closeAll();
+    t.mode = mode;
+    t.panel.classList.add("open");
+    t.panel.classList.toggle("removing", mode === "remove");
+    t.confirm.textContent = mode === "remove" ? "Remove" : "Add";
+    t.input.value = "";
+    t.input.focus();
   }
-  function tapAdd(t){
-    return function(){
-      if(els.addPanel.classList.contains("open") && addTarget === t) closePanel();
-      else openPanel(t);
-    };
+  function toggle(t, mode){
+    if(t.panel.classList.contains("open") && t.mode === mode) closePanel(t);
+    else openPanel(t, mode);
   }
-  els.addP.addEventListener("click", tapAdd("p"));
-  els.addC.addEventListener("click", tapAdd("c"));
-  function doAdd(){
-    if(addTarget === "p"){ var p = parseFloat(els.amtP.value); if(isFinite(p) && p>0) state.p.total += p; }
-    else { var c = parseFloat(els.amtC.value); if(isFinite(c) && c>0) state.c.total += c; }
-    els.amtP.value = ""; els.amtC.value = "";
-    save(); render(); closePanel();
+  function commit(t){
+    var v = parseFloat(t.input.value);
+    if(isFinite(v) && v > 0){
+      if(t.mode === "remove") t.obj.total = Math.max(0, t.obj.total - v);
+      else t.obj.total += v;
+      save();
+    }
+    closePanel(t);
+    render();
   }
-  els.addBtn.addEventListener("click", doAdd);
-  function onEnter(e){ if(e.key === "Enter") doAdd(); }
-  els.amtP.addEventListener("keydown", onEnter);
-  els.amtC.addEventListener("keydown", onEnter);
 
-  // Editable goals
-  function bindGoal(input, obj){
-    input.parentNode.addEventListener("click", function(){ input.focus(); input.select(); });
-    function commit(){
-      var v = parseInt(input.value,10);
-      if(isFinite(v) && v>0) obj.goal = v;
+  trackers.forEach(function(t){
+    t.add.addEventListener("click", function(){ toggle(t, "add"); });
+    t.rem.addEventListener("click", function(){ toggle(t, "remove"); });
+    t.confirm.addEventListener("click", function(){ commit(t); });
+    t.input.addEventListener("keydown", function(e){ if(e.key === "Enter") commit(t); });
+
+    // Editable goal
+    t.goal.parentNode.addEventListener("click", function(){ t.goal.focus(); t.goal.select(); });
+    function commitGoal(){
+      var g = parseInt(t.goal.value,10);
+      if(isFinite(g) && g > 0) t.obj.goal = g;
       save(); render();
     }
-    input.addEventListener("change", commit);
-    input.addEventListener("blur", commit);
-    input.addEventListener("keydown", function(e){ if(e.key==="Enter") input.blur(); });
-  }
-  bindGoal(els.pGoal, state.p);
-  bindGoal(els.cGoal, state.c);
+    t.goal.addEventListener("change", commitGoal);
+    t.goal.addEventListener("blur", commitGoal);
+    t.goal.addEventListener("keydown", function(e){ if(e.key === "Enter") t.goal.blur(); });
+  });
 
-  // New day -> confirm -> reset both totals
-  function resetConfirm(show){
-    els.newDay.classList.toggle("hidden", show);
-    els.confirmDay.classList.toggle("hidden", !show);
-    els.cancelDay.classList.toggle("hidden", !show);
-  }
-  els.newDay.addEventListener("click", function(){ resetConfirm(true); });
-  els.cancelDay.addEventListener("click", function(){ resetConfirm(false); });
-  els.confirmDay.addEventListener("click", function(){
-    state.p.total = 0; state.c.total = 0;
-    save(); render(); resetConfirm(false);
+  // New day — tap to arm, tap again to confirm, auto-disarm after 3s
+  var newDay = $("newDay"), armed = false, armTimer = null;
+  function disarm(){ armed = false; newDay.classList.remove("armed"); newDay.textContent = "New day"; clearTimeout(armTimer); }
+  newDay.addEventListener("click", function(){
+    if(armed){
+      state.p.total = 0; state.c.total = 0;
+      save(); render(); disarm();
+    }else{
+      closeAll();
+      armed = true; newDay.classList.add("armed"); newDay.textContent = "Reset?";
+      armTimer = setTimeout(disarm, 3000);
+    }
   });
 
   // Runtime iOS homescreen icon (offline, no network)
@@ -316,7 +280,7 @@
     cv.width = cv.height = 180;
     var x = cv.getContext("2d");
     x.fillStyle = "#0b0b0f"; x.fillRect(0,0,180,180);
-    x.fillStyle = "#64e3a1";
+    x.fillStyle = "#5fe3a1";
     x.font = "700 104px -apple-system,sans-serif";
     x.textAlign = "center"; x.textBaseline = "middle";
     x.fillText("P", 90, 100);
