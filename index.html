@@ -72,6 +72,11 @@
     padding:4px 8px;border-radius:8px;
   }
   .goal:active{background:var(--card)}
+  .remaining{
+    margin-top:4px;font-size:12px;font-weight:600;color:var(--c);
+    font-variant-numeric:tabular-nums;letter-spacing:.2px;
+  }
+  .remaining.done{color:var(--muted)}
   .goal input{
     width:56px;background:var(--card);border:1px solid var(--line);
     color:var(--text);font:inherit;font-size:13px;text-align:center;
@@ -133,6 +138,7 @@
         <div class="goal" data-for="pGoal">
           <span>goal</span><input id="pGoal" type="number" inputmode="numeric" min="0" step="1"><span>g</span>
         </div>
+        <div class="remaining" id="pLeft"></div>
       </div>
     </div>
     <div class="btns">
@@ -158,6 +164,7 @@
         <div class="goal" data-for="cGoal">
           <span>goal</span><input id="cGoal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span>
         </div>
+        <div class="remaining" id="cLeft"></div>
       </div>
     </div>
     <div class="btns">
@@ -200,9 +207,9 @@
 
   // Per-tracker wiring
   var trackers = [
-    { obj:state.p, total:$("pTotal"), goal:$("pGoal"), prog:$("panelP").parentNode.querySelector(".prog"),
+    { obj:state.p, total:$("pTotal"), goal:$("pGoal"), left:$("pLeft"), unit:"g", prog:$("panelP").parentNode.querySelector(".prog"),
       add:$("addP"), rem:$("remP"), panel:$("panelP"), input:$("amtP"), confirm:$("confirmP"), mode:null },
-    { obj:state.c, total:$("cTotal"), goal:$("cGoal"), prog:$("panelC").parentNode.querySelector(".prog"),
+    { obj:state.c, total:$("cTotal"), goal:$("cGoal"), left:$("cLeft"), unit:"kcal", prog:$("panelC").parentNode.querySelector(".prog"),
       add:$("addC"), rem:$("remC"), panel:$("panelC"), input:$("amtC"), confirm:$("confirmC"), mode:null }
   ];
 
@@ -212,6 +219,15 @@
       if(document.activeElement !== t.goal) t.goal.value = t.obj.goal;
       var p = t.obj.goal > 0 ? Math.min(t.obj.total/t.obj.goal,1) : 0;
       t.prog.style.strokeDashoffset = (100 - p*100).toFixed(2);
+
+      var left = t.obj.goal - t.obj.total;
+      if(left > 0){
+        t.left.textContent = fmt(left) + t.unit + " left";
+        t.left.classList.remove("done");
+      }else{
+        t.left.textContent = left < 0 ? fmt(-left) + t.unit + " over" : "Goal reached";
+        t.left.classList.add("done");
+      }
     });
   }
 
