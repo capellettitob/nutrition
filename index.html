@@ -22,6 +22,7 @@
     --line:#26262f;
     --protein:#5fe3a1;   /* mint green */
     --calorie:#4ea8ff;   /* sky blue */
+    --supp:#ffc861;      /* amber, for the daily checks */
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{min-height:100%}
@@ -118,6 +119,55 @@
   .panel.removing .confirm{
     background:transparent;color:var(--muted);border-color:var(--line);font-weight:600;
   }
+
+  /* Daily checks: one tap each */
+  .checks{display:flex;gap:10px;width:100%}
+  .chip{
+    flex:1;display:flex;align-items:center;justify-content:center;gap:10px;
+    font:inherit;font-weight:600;font-size:15px;color:var(--muted);
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px 10px;cursor:pointer;
+    transition:transform .08s ease,color .15s,border-color .15s;
+  }
+  .chip:active{transform:scale(.97)}
+  .chip .box{
+    width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .15s,border-color .15s;
+  }
+  .chip .box svg{opacity:0;transition:opacity .15s}
+  .chip.on{color:var(--text);border-color:var(--supp)}
+  .chip.on .box{background:var(--supp);border-color:var(--supp)}
+  .chip.on .box svg{opacity:1}
+
+  /* History (the memory) */
+  .history{width:100%;margin-top:14px}
+  .hist-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .hist-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+  .link-btn{
+    background:none;border:none;font:inherit;font-size:11px;font-weight:600;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.1em;padding:4px 0 4px 12px;cursor:pointer;
+  }
+  .link-btn.ok{color:var(--protein)}
+  .hist-table{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .hr{
+    display:grid;grid-template-columns:76px 1fr 1fr 62px 62px;align-items:center;
+    padding:11px 10px;font-size:14px;font-variant-numeric:tabular-nums;
+  }
+  .hr + .hr{border-top:1px solid var(--line)}
+  .hr.head{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:9px 10px}
+  .hr > span:nth-child(n+4){justify-self:center}
+  .hr .d{color:var(--muted)}
+  .hr.today .d{color:var(--text);font-weight:600}
+  .hr small{font-size:11px;color:var(--muted);margin-left:2px}
+  .hr .hit{color:var(--protein);font-weight:600}
+  .mark{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center}
+  .mark.on{background:var(--supp);border-color:var(--supp)}
+  .hist-empty{padding:14px 12px;font-size:13px;color:var(--muted);line-height:1.5}
+  .more{
+    width:100%;margin-top:8px;font:inherit;font-weight:600;font-size:13px;color:var(--muted);
+    background:transparent;border:1px solid var(--line);border-radius:12px;padding:11px;cursor:pointer;
+  }
 </style>
 </head>
 <body>
@@ -136,7 +186,7 @@
       <div class="center">
         <div class="total"><span id="pTotal">0</span><small>g</small></div>
         <div class="goal" data-for="pGoal">
-          <span>goal</span><input id="pGoal" type="number" inputmode="numeric" min="0" step="1"><span>g</span>
+          <span>goal</span><input id="pGoal" type="text" inputmode="numeric" autocomplete="off"><span>g</span>
         </div>
         <div class="remaining" id="pLeft"></div>
       </div>
@@ -146,7 +196,7 @@
       <button class="remove" id="remP">&minus; Remove</button>
     </div>
     <div class="panel" id="panelP">
-      <input id="amtP" type="number" inputmode="decimal" min="0" step="any" placeholder="amount">
+      <input id="amtP" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="amount">
       <span class="unit">g</span>
       <button class="confirm" id="confirmP">Add</button>
     </div>
@@ -162,7 +212,7 @@
       <div class="center">
         <div class="total"><span id="cTotal">0</span><small>kcal</small></div>
         <div class="goal" data-for="cGoal">
-          <span>goal</span><input id="cGoal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span>
+          <span>goal</span><input id="cGoal" type="text" inputmode="numeric" autocomplete="off"><span>kcal</span>
         </div>
         <div class="remaining" id="cLeft"></div>
       </div>
@@ -172,10 +222,21 @@
       <button class="remove" id="remC">&minus; Remove</button>
     </div>
     <div class="panel" id="panelC">
-      <input id="amtC" type="number" inputmode="decimal" min="0" step="any" placeholder="amount">
+      <input id="amtC" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="amount">
       <span class="unit">kcal</span>
       <button class="confirm" id="confirmC">Add</button>
     </div>
+  </section>
+
+  <section class="checks" id="checks"></section>
+
+  <section class="history">
+    <div class="hist-head">
+      <span class="hist-title">History</span>
+      <button class="link-btn" id="copyLog">Copy log</button>
+    </div>
+    <div class="hist-table" id="histTable"></div>
+    <button class="more" id="more" style="display:none">Show older days</button>
   </section>
 
 </main>
@@ -184,26 +245,77 @@
 (function(){
   "use strict";
   var KEY = "proteinTracker";
-  var state = load();
+  var KEY_HISTORY = "proteinTracker_history";   // one saved record per day
+  var DAY_START_HOUR = 4;                       // a day runs 04:00 to 04:00, so a late snack counts for the evening before
+  var PAGE = 14;
+  var SUPPS = [ { key:"creatine", label:"Creatine" }, { key:"vitamins", label:"Vitamins" } ];
+  var CHECK_SVG = '<svg width="11" height="8" viewBox="0 0 12 9" fill="none"><path d="M1 4.5L4.5 8 11 1" stroke="#0a0a0c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   var $ = function(id){ return document.getElementById(id); };
 
-  function load(){
-    try{
-      var s = JSON.parse(localStorage.getItem(KEY)) || {};
-      // migrate old {total, goal} shape
-      if(typeof s.total === "number" && !s.p) s.p = { total:s.total, goal:s.goal };
-      return {
-        p: { total: num(s.p&&s.p.total,0), goal: num(s.p&&s.p.goal,120) },
-        c: { total: num(s.c&&s.c.total,0), goal: num(s.c&&s.c.goal,2000) }
-      };
-    }catch(e){
-      return { p:{total:0,goal:120}, c:{total:0,goal:2000} };
-    }
-  }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+  // Local date (not UTC), shifted so the day starts at 04:00
+  function today(){ return ymd(new Date(Date.now() - DAY_START_HOUR*3600e3)); }
+  function calendarToday(){ return ymd(new Date(Date.now())); }
+  function parseDay(s){ var a = s.split("-"); return new Date(+a[0], +a[1]-1, +a[2], 12); }
+  // Finnish keyboards type a decimal comma: "4,9" must read as 4.9
+  function parseNum(v){ return parseFloat(String(v == null ? "" : v).replace(/\s/g, "").replace(",", ".")); }
   function num(v,d){ return (typeof v==="number" && isFinite(v)) ? v : d; }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
   function fmt(n){ return Math.round(n*10)/10; }
+
+  var state = load();
+
+  function load(){
+    var s = {};
+    try{ s = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
+    // migrate old {total, goal} shape
+    if(typeof s.total === "number" && !s.p) s.p = { total:s.total, goal:s.goal };
+    var supp = {};
+    SUPPS.forEach(function(x){ supp[x.key] = !!(s.supp && s.supp[x.key]); });
+    return {
+      day: typeof s.day === "string" ? s.day : null,   // null on the first run of this version
+      p: { total: num(s.p&&s.p.total,0), goal: num(s.p&&s.p.goal,120) },
+      c: { total: num(s.c&&s.c.total,0), goal: num(s.c&&s.c.goal,2000) },
+      supp: supp
+    };
+  }
+  function readHistory(){
+    try{ return JSON.parse(localStorage.getItem(KEY_HISTORY)) || {}; }catch(e){ return {}; }
+  }
+  // Save the state, and the current day into History
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+    var hist = readHistory();
+    var any = state.p.total > 0 || state.c.total > 0 || SUPPS.some(function(x){ return state.supp[x.key]; });
+    if(any){
+      var rec = { p: fmt(state.p.total), pGoal: state.p.goal, c: fmt(state.c.total), cGoal: state.c.goal };
+      SUPPS.forEach(function(x){ rec[x.key] = state.supp[x.key]; });
+      hist[state.day] = rec;
+    }else{
+      delete hist[state.day];
+    }
+    try{ localStorage.setItem(KEY_HISTORY, JSON.stringify(hist)); }catch(e){}
+  }
+
+  function clearDay(){
+    state.p.total = 0; state.c.total = 0;
+    SUPPS.forEach(function(x){ state.supp[x.key] = false; });
+  }
+
+  // Start a fresh day once the logged day is over. Returns true if it did.
+  function rollover(){
+    var t = today();
+    if(!state.day){ state.day = t; save(); return false; }   // keep today's numbers on first run
+    if(state.day < t){
+      save();                 // the finished day is already in History; this just makes sure
+      clearDay();
+      state.day = t;
+      save();
+      return true;
+    }
+    return false;
+  }
 
   // Per-tracker wiring
   var trackers = [
@@ -212,6 +324,20 @@
     { obj:state.c, total:$("cTotal"), goal:$("cGoal"), left:$("cLeft"), unit:"kcal", prog:$("panelC").parentNode.querySelector(".prog"),
       add:$("addC"), rem:$("remC"), panel:$("panelC"), input:$("amtC"), confirm:$("confirmC"), mode:null }
   ];
+
+  // Daily checks
+  var chips = SUPPS.map(function(x){
+    var b = document.createElement("button");
+    b.className = "chip";
+    b.innerHTML = '<span class="box">' + CHECK_SVG + '</span><span>' + x.label + '</span>';
+    b.addEventListener("click", function(){
+      rollover();
+      state.supp[x.key] = !state.supp[x.key];
+      save(); render();
+    });
+    $("checks").appendChild(b);
+    return { key:x.key, el:b };
+  });
 
   function render(){
     trackers.forEach(function(t){
@@ -229,6 +355,72 @@
         t.left.classList.add("done");
       }
     });
+    chips.forEach(function(c){
+      var on = state.supp[c.key];
+      c.el.classList.toggle("on", on);
+      c.el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    renderHistory();
+  }
+
+  // ── History ──
+  var shown = PAGE;
+  function dayLabel(day){
+    if(day === state.day) return "Today";
+    return parseDay(day).toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+  }
+  function renderHistory(){
+    var hist = readHistory();
+    var days = Object.keys(hist).sort().reverse();
+    var table = $("histTable");
+    if(!days.length){
+      table.innerHTML = '<div class="hist-empty">Nothing saved yet. Every day you log lands here automatically.</div>';
+      $("more").style.display = "none";
+      return;
+    }
+    var head = '<div class="hr head"><span>Day</span><span>Protein</span><span>Kcal</span><span>Creatine</span><span>Vitamins</span></div>';
+    table.innerHTML = head + days.slice(0, shown).map(function(day){
+      var r = hist[day];
+      var hit = r.p >= r.pGoal && r.pGoal > 0;
+      var marks = SUPPS.map(function(x){
+        return '<span class="mark' + (r[x.key] ? ' on">' + CHECK_SVG.replace('width="11" height="8"','width="9" height="7"') : '">') + '</span>';
+      }).join("");
+      return '<div class="hr' + (day === state.day ? ' today' : '') + '">' +
+        '<span class="d">' + dayLabel(day) + '</span>' +
+        '<span><span class="' + (hit ? 'hit' : '') + '">' + r.p + '</span><small>g</small></span>' +
+        '<span>' + r.c + '</span>' +
+        marks + '</div>';
+    }).join("");
+    $("more").style.display = days.length > shown ? "" : "none";
+  }
+  $("more").addEventListener("click", function(){ shown += PAGE; renderHistory(); });
+
+  $("copyLog").addEventListener("click", function(){
+    var hist = readHistory();
+    var lines = ["Protein log"].concat(Object.keys(hist).sort().reverse().map(function(day){
+      var r = hist[day];
+      var name = parseDay(day).toLocaleDateString("en-GB", { weekday:"long" });
+      var supp = SUPPS.map(function(x){ return x.label.toLowerCase() + (r[x.key] ? " taken" : " not taken"); }).join(", ");
+      return day + " " + name + ": protein " + r.p + " g (goal " + r.pGoal + " g), " +
+        r.c + " kcal (goal " + r.cGoal + " kcal), " + supp;
+    }));
+    copyText(lines.join("\n"), $("copyLog"));
+  });
+  function copyText(text, btn){
+    function done(){
+      btn.textContent = "Copied"; btn.classList.add("ok");
+      setTimeout(function(){ btn.textContent = "Copy log"; btn.classList.remove("ok"); }, 1600);
+    }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); }catch(e){}
+      document.body.removeChild(ta); done();
+    }
+    if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   }
 
   function closePanel(t){ t.panel.classList.remove("open"); t.mode = null; }
@@ -248,8 +440,9 @@
     else openPanel(t, mode);
   }
   function commit(t){
-    var v = parseFloat(t.input.value);
+    var v = parseNum(t.input.value);
     if(isFinite(v) && v > 0){
+      rollover();
       if(t.mode === "remove") t.obj.total = Math.max(0, t.obj.total - v);
       else t.obj.total += v;
       save();
@@ -267,7 +460,7 @@
     // Editable goal
     t.goal.parentNode.addEventListener("click", function(){ t.goal.focus(); t.goal.select(); });
     function commitGoal(){
-      var g = parseInt(t.goal.value,10);
+      var g = Math.round(parseNum(t.goal.value));
       if(isFinite(g) && g > 0) t.obj.goal = g;
       save(); render();
     }
@@ -276,18 +469,25 @@
     t.goal.addEventListener("keydown", function(e){ if(e.key === "Enter") t.goal.blur(); });
   });
 
-  // New day — tap to arm, tap again to confirm, auto-disarm after 3s
+  // New day — tap to arm, tap again to confirm, auto-disarm after 3s.
+  // The day being closed stays in History; the fresh one is dated by the calendar.
   var newDay = $("newDay"), armed = false, armTimer = null;
   function disarm(){ armed = false; newDay.classList.remove("armed"); newDay.textContent = "New day"; clearTimeout(armTimer); }
   newDay.addEventListener("click", function(){
     if(armed){
-      state.p.total = 0; state.c.total = 0;
+      clearDay();
+      state.day = calendarToday();
       save(); render(); disarm();
     }else{
       closeAll();
       armed = true; newDay.classList.add("armed"); newDay.textContent = "Reset?";
       armTimer = setTimeout(disarm, 3000);
     }
+  });
+
+  // An iPhone home-screen app often resumes without reloading, so check the day on return too
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible" && rollover()){ closeAll(); render(); }
   });
 
   // Runtime iOS homescreen icon (offline, no network)
@@ -306,6 +506,7 @@
     document.head.appendChild(link);
   }catch(e){}
 
+  rollover();
   render();
 })();
 </script>
