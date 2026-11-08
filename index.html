@@ -22,7 +22,7 @@
     --line:#26262f;
     --protein:#5fe3a1;   /* mint green */
     --calorie:#4ea8ff;   /* sky blue */
-    --supp:#ffc861;      /* amber, for the daily checks */
+    --supp:#ffc861;      /* amber, for the daily checks and for editing a past day */
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{min-height:100%}
@@ -42,17 +42,29 @@
     display:flex;flex-direction:column;align-items:center;gap:26px;
   }
 
-  /* New day — small, top right of screen */
-  .newday{
+  /* Top corners: Yesterday (left) and New day (right) */
+  .newday,.dayswitch{
     position:fixed;
-    top:calc(env(safe-area-inset-top) + 14px);right:14px;z-index:5;
+    top:calc(env(safe-area-inset-top) + 14px);z-index:5;
     font:inherit;font-weight:600;font-size:13px;color:var(--muted);
     background:var(--card);border:1px solid var(--line);
     border-radius:10px;padding:8px 12px;cursor:pointer;
     transition:transform .08s ease,color .15s,border-color .15s;
   }
-  .newday:active{transform:scale(.96)}
+  .newday{right:14px}
+  .dayswitch{left:14px}
+  .newday:active,.dayswitch:active{transform:scale(.96)}
   .newday.armed{color:#ff6b6b;border-color:#ff6b6b}
+  .dayswitch.active{color:var(--supp);border-color:var(--supp)}
+
+  /* Shown while a past day is open */
+  .editing{
+    display:none;width:100%;text-align:center;
+    font-size:14px;font-weight:600;color:var(--supp);
+    border:1px dashed var(--supp);border-radius:12px;padding:10px 12px;margin-bottom:-8px;
+  }
+  .editing.on{display:block}
+  .editing span{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
 
   /* Tracker = ring + counter, then its own add/remove */
   .tracker{display:flex;flex-direction:column;align-items:center;width:100%}
@@ -67,6 +79,7 @@
   .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
   .total{font-size:42px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
   .total small{font-size:.38em;font-weight:600;color:var(--muted);margin-left:3px}
+  .total.long{font-size:34px}   /* 4+ characters (2490, 145.5) would touch the ring */
   .goal{
     margin-top:7px;font-size:13px;color:var(--muted);
     display:flex;align-items:center;gap:5px;cursor:pointer;
@@ -156,14 +169,18 @@
   }
   .hr + .hr{border-top:1px solid var(--line)}
   .hr.head{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:9px 10px}
+  .hr[data-day]{cursor:pointer}
+  .hr[data-day]:active{background:#1c1c25}
+  .hr.editing{box-shadow:inset 3px 0 0 var(--supp);background:#1c1c25}
   .hr > span:nth-child(n+4){justify-self:center}
   .hr .d{color:var(--muted)}
-  .hr.today .d{color:var(--text);font-weight:600}
+  .hr.today .d,.hr.editing .d{color:var(--text);font-weight:600}
   .hr small{font-size:11px;color:var(--muted);margin-left:2px}
   .hr .hit{color:var(--protein);font-weight:600}
   .mark{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center}
   .mark.on{background:var(--supp);border-color:var(--supp)}
   .hist-empty{padding:14px 12px;font-size:13px;color:var(--muted);line-height:1.5}
+  .hist-hint{margin-top:8px;font-size:12px;color:var(--muted);text-align:center}
   .more{
     width:100%;margin-top:8px;font:inherit;font-weight:600;font-size:13px;color:var(--muted);
     background:transparent;border:1px solid var(--line);border-radius:12px;padding:11px;cursor:pointer;
@@ -172,9 +189,12 @@
 </head>
 <body>
 
+<button class="dayswitch" id="daySwitch">Yesterday</button>
 <button class="newday" id="newDay">New day</button>
 
 <main class="app">
+
+  <div class="editing" id="editing"></div>
 
   <section class="tracker protein">
     <div class="ring">
@@ -237,6 +257,7 @@
     </div>
     <div class="hist-table" id="histTable"></div>
     <button class="more" id="more" style="display:none">Show older days</button>
+    <div class="hist-hint" id="histHint">Tap a day to edit it.</div>
   </section>
 
 </main>
@@ -259,12 +280,15 @@
   function today(){ return ymd(new Date(Date.now() - DAY_START_HOUR*3600e3)); }
   function calendarToday(){ return ymd(new Date(Date.now())); }
   function parseDay(s){ var a = s.split("-"); return new Date(+a[0], +a[1]-1, +a[2], 12); }
+  function prevDay(s){ var d = parseDay(s); d.setDate(d.getDate()-1); return ymd(d); }
   // Finnish keyboards type a decimal comma: "4,9" must read as 4.9
   function parseNum(v){ return parseFloat(String(v == null ? "" : v).replace(/\s/g, "").replace(",", ".")); }
   function num(v,d){ return (typeof v==="number" && isFinite(v)) ? v : d; }
   function fmt(n){ return Math.round(n*10)/10; }
 
   var state = load();
+  var view = null;   // null while logging today; "YYYY-MM-DD" while a past day is open
+  var past = null;   // working copy of that past day
 
   function load(){
     var s = {};
@@ -283,18 +307,31 @@
   function readHistory(){
     try{ return JSON.parse(localStorage.getItem(KEY_HISTORY)) || {}; }catch(e){ return {}; }
   }
-  // Save the state, and the current day into History
-  function save(){
+  // The day being shown: today, or the past day that is open
+  function cur(){ return view ? past : state; }
+
+  function writeRecord(hist, day, o){
+    var any = o.p.total > 0 || o.c.total > 0 || SUPPS.some(function(x){ return o.supp[x.key]; });
+    if(any){
+      var rec = { p: fmt(o.p.total), pGoal: o.p.goal, c: fmt(o.c.total), cGoal: o.c.goal };
+      SUPPS.forEach(function(x){ rec[x.key] = !!o.supp[x.key]; });
+      hist[day] = rec;
+    }else{
+      delete hist[day];
+    }
+  }
+  // Save today's state, and today into History
+  function saveToday(){
     try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
     var hist = readHistory();
-    var any = state.p.total > 0 || state.c.total > 0 || SUPPS.some(function(x){ return state.supp[x.key]; });
-    if(any){
-      var rec = { p: fmt(state.p.total), pGoal: state.p.goal, c: fmt(state.c.total), cGoal: state.c.goal };
-      SUPPS.forEach(function(x){ rec[x.key] = state.supp[x.key]; });
-      hist[state.day] = rec;
-    }else{
-      delete hist[state.day];
-    }
+    writeRecord(hist, state.day, state);
+    try{ localStorage.setItem(KEY_HISTORY, JSON.stringify(hist)); }catch(e){}
+  }
+  // Save whichever day is shown
+  function save(){
+    if(!view){ saveToday(); return; }
+    var hist = readHistory();
+    writeRecord(hist, view, past);
     try{ localStorage.setItem(KEY_HISTORY, JSON.stringify(hist)); }catch(e){}
   }
 
@@ -306,22 +343,43 @@
   // Start a fresh day once the logged day is over. Returns true if it did.
   function rollover(){
     var t = today();
-    if(!state.day){ state.day = t; save(); return false; }   // keep today's numbers on first run
+    if(!state.day){ state.day = t; saveToday(); return false; }   // keep today's numbers on first run
     if(state.day < t){
-      save();                 // the finished day is already in History; this just makes sure
+      saveToday();            // the finished day is already in History; this just makes sure
       clearDay();
       state.day = t;
-      save();
+      saveToday();
       return true;
     }
     return false;
   }
 
+  // ── Editing a past day ──
+  function openDay(day){
+    if(day === state.day){ closeDay(); return; }
+    var r = readHistory()[day];
+    past = {
+      p: { total: r ? r.p : 0, goal: r ? r.pGoal : state.p.goal },
+      c: { total: r ? r.c : 0, goal: r ? r.cGoal : state.c.goal },
+      supp: {}
+    };
+    SUPPS.forEach(function(x){ past.supp[x.key] = !!(r && r[x.key]); });
+    view = day;
+    closeAll(); disarm(); render();
+    try{ window.scrollTo({ top:0, behavior:"smooth" }); }catch(e){ window.scrollTo(0,0); }
+  }
+  function closeDay(){ view = null; past = null; closeAll(); render(); }
+
+  $("daySwitch").addEventListener("click", function(){
+    if(view) closeDay();
+    else { rollover(); openDay(prevDay(state.day)); }
+  });
+
   // Per-tracker wiring
   var trackers = [
-    { obj:state.p, total:$("pTotal"), goal:$("pGoal"), left:$("pLeft"), unit:"g", prog:$("panelP").parentNode.querySelector(".prog"),
+    { key:"p", total:$("pTotal"), goal:$("pGoal"), left:$("pLeft"), unit:"g", prog:$("panelP").parentNode.querySelector(".prog"),
       add:$("addP"), rem:$("remP"), panel:$("panelP"), input:$("amtP"), confirm:$("confirmP"), mode:null },
-    { obj:state.c, total:$("cTotal"), goal:$("cGoal"), left:$("cLeft"), unit:"kcal", prog:$("panelC").parentNode.querySelector(".prog"),
+    { key:"c", total:$("cTotal"), goal:$("cGoal"), left:$("cLeft"), unit:"kcal", prog:$("panelC").parentNode.querySelector(".prog"),
       add:$("addC"), rem:$("remC"), panel:$("panelC"), input:$("amtC"), confirm:$("confirmC"), mode:null }
   ];
 
@@ -331,22 +389,32 @@
     b.className = "chip";
     b.innerHTML = '<span class="box">' + CHECK_SVG + '</span><span>' + x.label + '</span>';
     b.addEventListener("click", function(){
-      rollover();
-      state.supp[x.key] = !state.supp[x.key];
+      if(!view) rollover();
+      var o = cur();
+      o.supp[x.key] = !o.supp[x.key];
       save(); render();
     });
     $("checks").appendChild(b);
     return { key:x.key, el:b };
   });
 
+  function dayLabel(day){
+    if(day === state.day) return "Today";
+    if(day === prevDay(state.day)) return "Yesterday";
+    return parseDay(day).toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+  }
+
   function render(){
+    var o = cur();
     trackers.forEach(function(t){
-      t.total.textContent = fmt(t.obj.total);
-      if(document.activeElement !== t.goal) t.goal.value = t.obj.goal;
-      var p = t.obj.goal > 0 ? Math.min(t.obj.total/t.obj.goal,1) : 0;
+      var obj = o[t.key];
+      t.total.textContent = fmt(obj.total);
+      t.total.parentNode.classList.toggle("long", String(fmt(obj.total)).length >= 4);
+      if(document.activeElement !== t.goal) t.goal.value = obj.goal;
+      var p = obj.goal > 0 ? Math.min(obj.total/obj.goal,1) : 0;
       t.prog.style.strokeDashoffset = (100 - p*100).toFixed(2);
 
-      var left = t.obj.goal - t.obj.total;
+      var left = obj.goal - obj.total;
       if(left > 0){
         t.left.textContent = fmt(left) + t.unit + " left";
         t.left.classList.remove("done");
@@ -356,19 +424,32 @@
       }
     });
     chips.forEach(function(c){
-      var on = state.supp[c.key];
+      var on = o.supp[c.key];
       c.el.classList.toggle("on", on);
       c.el.setAttribute("aria-pressed", on ? "true" : "false");
     });
+
+    // Past-day mode: banner, corner buttons
+    var ed = $("editing");
+    if(view){
+      var long = parseDay(view).toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long" });
+      ed.innerHTML = "Editing " + (view === prevDay(state.day) ? "yesterday" : long) +
+        "<span>" + (view === prevDay(state.day) ? long + ". " : "") + "Changes save to that day.</span>";
+      ed.classList.add("on");
+      $("daySwitch").textContent = "Back to today";
+      $("daySwitch").classList.add("active");
+      $("newDay").style.display = "none";
+    }else{
+      ed.classList.remove("on");
+      $("daySwitch").textContent = "Yesterday";
+      $("daySwitch").classList.remove("active");
+      $("newDay").style.display = "";
+    }
     renderHistory();
   }
 
   // ── History ──
   var shown = PAGE;
-  function dayLabel(day){
-    if(day === state.day) return "Today";
-    return parseDay(day).toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
-  }
   function renderHistory(){
     var hist = readHistory();
     var days = Object.keys(hist).sort().reverse();
@@ -376,8 +457,10 @@
     if(!days.length){
       table.innerHTML = '<div class="hist-empty">Nothing saved yet. Every day you log lands here automatically.</div>';
       $("more").style.display = "none";
+      $("histHint").style.display = "none";
       return;
     }
+    $("histHint").style.display = "";
     var head = '<div class="hr head"><span>Day</span><span>Protein</span><span>Kcal</span><span>Creatine</span><span>Vitamins</span></div>';
     table.innerHTML = head + days.slice(0, shown).map(function(day){
       var r = hist[day];
@@ -385,7 +468,8 @@
       var marks = SUPPS.map(function(x){
         return '<span class="mark' + (r[x.key] ? ' on">' + CHECK_SVG.replace('width="11" height="8"','width="9" height="7"') : '">') + '</span>';
       }).join("");
-      return '<div class="hr' + (day === state.day ? ' today' : '') + '">' +
+      var cls = (day === state.day ? ' today' : '') + (day === view ? ' editing' : '');
+      return '<div class="hr' + cls + '" data-day="' + day + '">' +
         '<span class="d">' + dayLabel(day) + '</span>' +
         '<span><span class="' + (hit ? 'hit' : '') + '">' + r.p + '</span><small>g</small></span>' +
         '<span>' + r.c + '</span>' +
@@ -393,6 +477,12 @@
     }).join("");
     $("more").style.display = days.length > shown ? "" : "none";
   }
+  $("histTable").addEventListener("click", function(e){
+    var row = e.target.closest(".hr[data-day]");
+    if(!row) return;
+    var day = row.getAttribute("data-day");
+    if(day === view) closeDay(); else openDay(day);
+  });
   $("more").addEventListener("click", function(){ shown += PAGE; renderHistory(); });
 
   $("copyLog").addEventListener("click", function(){
@@ -442,9 +532,10 @@
   function commit(t){
     var v = parseNum(t.input.value);
     if(isFinite(v) && v > 0){
-      rollover();
-      if(t.mode === "remove") t.obj.total = Math.max(0, t.obj.total - v);
-      else t.obj.total += v;
+      if(!view) rollover();
+      var obj = cur()[t.key];
+      if(t.mode === "remove") obj.total = Math.max(0, obj.total - v);
+      else obj.total += v;
       save();
     }
     closePanel(t);
@@ -457,11 +548,11 @@
     t.confirm.addEventListener("click", function(){ commit(t); });
     t.input.addEventListener("keydown", function(e){ if(e.key === "Enter") commit(t); });
 
-    // Editable goal
+    // Editable goal (on a past day it changes only that day's goal)
     t.goal.parentNode.addEventListener("click", function(){ t.goal.focus(); t.goal.select(); });
     function commitGoal(){
       var g = Math.round(parseNum(t.goal.value));
-      if(isFinite(g) && g > 0) t.obj.goal = g;
+      if(isFinite(g) && g > 0) cur()[t.key].goal = g;
       save(); render();
     }
     t.goal.addEventListener("change", commitGoal);
@@ -477,7 +568,7 @@
     if(armed){
       clearDay();
       state.day = calendarToday();
-      save(); render(); disarm();
+      saveToday(); render(); disarm();
     }else{
       closeAll();
       armed = true; newDay.classList.add("armed"); newDay.textContent = "Reset?";
@@ -485,9 +576,11 @@
     }
   });
 
-  // An iPhone home-screen app often resumes without reloading, so check the day on return too
+  // Leaving the app closes a past day, so the next log can never land on the wrong day.
+  // An iPhone home-screen app often resumes without reloading, so check the day on return too.
   document.addEventListener("visibilitychange", function(){
-    if(document.visibilityState === "visible" && rollover()){ closeAll(); render(); }
+    if(document.visibilityState === "hidden"){ if(view) closeDay(); return; }
+    if(rollover()){ closeAll(); render(); }
   });
 
   // Runtime iOS homescreen icon (offline, no network)
